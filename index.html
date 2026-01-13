@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Beacon Forensic C2 Terminal</title>
+    <script src="https://js.paystack.co/v1/inline.js"></script>
+    <style>
+        :root { --p: #00f2ff; --a: #7000ff; --b: #050505; --c: #0f0f0f; --success: #00ff88; --error: #ff3366; }
+        body { background: var(--b); color: #fff; font-family: 'Inter', sans-serif; margin: 0; }
+        nav { display: flex; justify-content: space-between; padding: 15px 6%; background: #000; border-bottom: 2px solid var(--p); position: sticky; top:0; z-index:99; align-items: center;}
+        .container { max-width: 600px; margin: 20px auto; padding: 0 20px; }
+        .card { background: var(--c); border: 1px solid #222; padding: 30px; border-radius: 20px; margin-bottom: 20px; }
+        .input-box { position: relative; margin-bottom: 15px; }
+        input, select { width: 100%; padding: 15px; background: #000; border: 1px solid #333; color: #fff; border-radius: 12px; box-sizing: border-box; }
+        .eye { position: absolute; right: 15px; top: 15px; cursor: pointer; color: #555; }
+        button { width: 100%; padding: 16px; border-radius: 12px; border: none; font-weight: 800; cursor: pointer; margin-top: 10px; text-transform: uppercase; transition: 0.3s; }
+        .btn-p { background: linear-gradient(135deg, var(--p), var(--a)); color: #000; }
+        .btn-s { background: transparent; color: var(--p); border: 1.5px solid var(--p); }
+        .hidden { display: none; }
+        .asset-box { background: #111; padding: 20px; border-radius: 15px; margin-bottom: 15px; border: 1px solid #222; position: relative; }
+        .tag { float: right; font-size: 0.6rem; padding: 4px 10px; border-radius: 4px; background: var(--p); color: #000; font-weight: bold; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.98); z-index: 1000; padding: 20px; }
+        .modal-content { background: var(--c); max-width: 500px; margin: 40px auto; padding: 30px; border-radius: 24px; border: 1px solid var(--p); text-align: center; overflow-y: auto; max-height: 85vh; }
+        #toast-container { position: fixed; top: 20px; right: 20px; z-index: 10000; }
+        .toast { min-width: 250px; padding: 15px; border-radius: 10px; background: var(--p); color: #000; font-weight: 800; margin-bottom: 10px; }
+        #loader { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 9999; justify-content: center; align-items: center; }
+        @media print { body * { visibility: hidden; } #printArea, #printArea * { visibility: visible; } #printArea { position: absolute; left:0; top:0; width:100%; color:#000; background:#fff; padding:40px; display: block !important; } }
+    </style>
+</head>
+<body>
+
+    <div id="loader"><div style="width:40px; height:40px; border:4px solid #333; border-top:4px solid var(--p); border-radius:50%; animation:spin 1s linear infinite;"></div></div>
+    <div id="toast-container"></div>
+
+    <nav><div style="font-weight:900; color:var(--p); font-size: 1.4rem;">BEACON</div><div id="navBal" class="hidden">₦<span id="uBal">0</span></div></nav>
+
+    <div class="container">
+        <div id="v-login" class="card">
+            <h2>Access Node</h2>
+            <div class="input-box"><input type="email" id="lEmail" placeholder="Email"><span class="eye">📧</span></div>
+            <div class="input-box"><input type="password" id="lPass" placeholder="Master Key"><span class="eye" onclick="tog('lPass')">👁️</span></div>
+            <button class="btn-p" onclick="doLogin()">Authenticate</button>
+            <button class="btn-s" onclick="v('v-signup')">Create Forensic Node</button>
+            <p onclick="v('v-forgot')" style="text-align:center; color:#555; cursor:pointer; font-size:0.8rem; margin-top:15px;">Key Recovery</p>
+        </div>
+
+        <div id="v-signup" class="card hidden">
+            <h2>New Initialization</h2>
+            <input type="email" id="sEmail" placeholder="Node Email">
+            <div class="input-box"><input type="password" id="sPass" placeholder="Secure Key"><span class="eye" onclick="tog('sPass')">👁️</span></div>
+            <input type="text" id="sQ" placeholder="Security Question (e.g., Mom's Name)">
+            <input type="text" id="sA" placeholder="Security Answer">
+            <button class="btn-p" onclick="doSignup()">Commit Identity</button>
+            <button class="btn-s" onclick="v('v-login')">Return to Login</button>
+        </div>
+
+        <div id="v-forgot" class="card hidden">
+            <h2>Recover Key</h2>
+            <input type="email" id="fEmail" placeholder="Registered Email">
+            <input type="text" id="fAns" placeholder="Security Answer">
+            <button class="btn-p" onclick="doRecover()">Verify & Reveal</button>
+            <p id="fRes" style="color:var(--p); text-align:center; margin-top:10px; font-weight:bold;"></p>
+            <button class="btn-s" onclick="v('v-login')">Back</button>
+        </div>
+
+        <div id="v-dash" class="card hidden">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <h3 style="color:var(--p)">User Terminal</h3>
+                <span onclick="location.reload()" style="color:var(--error); cursor:pointer; font-weight:bold; font-size:0.7rem;">LOGOUT</span>
+            </div>
+            <button class="btn-p" onclick="openFundModal()">Fund Credits</button>
+            <hr style="border:0.5px solid #222; margin:20px 0;">
+            <input type="text" id="tImei" placeholder="IMEI for Trace">
+            <button class="btn-p" onclick="trace()">Search Tracking Node (₦200)</button>
+            <div id="assetList" style="margin-top:20px;"></div>
+            <button class="btn-s" onclick="m('m-report')">Registry New Stolen Device (₦2500)</button>
+        </div>
+
+        <div id="v-admin" class="card hidden">
+            <h2 style="color:var(--p)">COMMAND CENTER</h2>
+            <div class="asset-box">
+                <h4>System Bank Profile</h4>
+                <input type="text" id="admBankName" placeholder="Bank Name">
+                <input type="text" id="admAccNum" placeholder="Account Number">
+                <input type="text" id="admAccOwner" placeholder="Account Owner">
+                <button class="btn-p" onclick="saveBank()">Update Public Details</button>
+            </div>
+            <div class="asset-box">
+                <h4>Pending Verification List</h4>
+                <div id="proofContainer"></div>
+            </div>
+            <div class="asset-box">
+                <h4>Global Signal Broadcast</h4>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                    <button class="btn-s" onclick="masterCmd('LOCK')">MASTER LOCK</button>
+                    <button class="btn-s" onclick="masterCmd('ALARM')">MASTER ALARM</button>
+                </div>
+            </div>
+            <div class="asset-box">
+                <h4>Global Fee Control</h4>
+                <select id="feeName"><option value="FEE_REPORT">Registry</option><option value="FEE_TRACE">Trace</option><option value="FEE_CMD">Signal</option><option value="FEE_MAP">Address</option><option value="FEE_PDF">Police PDF</option></select>
+                <input type="number" id="feeVal" placeholder="NGN Value">
+                <button class="btn-p" onclick="updateFee()">Apply Global Price</button>
+            </div>
+            <div id="adminNodeList"></div>
+        </div>
+
+        <footer style="text-align:center; margin-top:30px; border-top:1px solid #222; padding-top:20px;">
+            <a onclick="m('m-about')" style="color:#555; cursor:pointer; margin:0 10px; font-size:0.8rem;">About</a>
+            <a onclick="m('m-tos')" style="color:#555; cursor:pointer; margin:0 10px; font-size:0.8rem;">Terms</a>
+            <a onclick="m('m-privacy')" style="color:#555; cursor:pointer; margin:0 10px; font-size:0.8rem;">Privacy</a>
+        </footer>
+    </div>
+
+    <div id="m-ctrl" class="modal"><div class="modal-content"><h3>C2 Terminal</h3><div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <button class="btn-s" onclick="sendCmd('LOCK')">🔒 LOCK</button><button class="btn-s" onclick="sendCmd('ALARM')">🔊 ALARM</button>
+        <button class="btn-s" style="color:var(--error)" onclick="sendCmd('WIPE')">⚠️ WIPE</button><button class="btn-p" onclick="sendCmd('MONITOR')">📡 MONITOR</button>
+    </div><button class="btn-s" style="border:none; margin-top:20px;" onclick="cm()">Cancel</button></div></div>
+    
+    <div id="m-fund" class="modal"><div class="modal-content">
+        <h3>Add Forensic Credits</h3>
+        <input type="number" id="fAmt" placeholder="Amount (NGN)">
+        <button class="btn-p" onclick="triggerPayment()">Option 1: Paystack (Instant)</button>
+        <div style="margin:20px 0; border-top:1px solid #333; padding-top:15px;">
+            <p style="font-size:0.8rem; color:var(--p)">Option 2: Direct Bank Transfer</p>
+            <div id="bankInfo" class="asset-box" style="text-align:left; font-size:0.75rem;">
+                Bank: <span id="dispBank">-</span><br>Acc: <span id="dispAcc">-</span><br>Name: <span id="dispOwner">-</span>
+            </div>
+            <p style="font-size:0.7rem;">Submit Proof of Transfer:</p>
+            <input type="text" id="sBank" placeholder="Your Bank Name">
+            <input type="text" id="sAcc" placeholder="Your Account Number">
+            <input type="text" id="sName" placeholder="Name on Account">
+            <button class="btn-s" onclick="submitProof()">Submit for Verification</button>
+        </div>
+        <button class="btn-s" style="border:none" onclick="cm()">Close</button>
+    </div></div>
+
+    <div id="m-report" class="modal"><div class="modal-content"><h3>Device Registry</h3><input type="text" id="rImei" placeholder="IMEI"><input type="text" id="rModel" placeholder="Device Model"><button class="btn-p" onclick="report()">Blacklist Asset</button><button class="btn-s" style="border:none" onclick="cm()">Cancel</button></div></div>
+
+    <div id="m-about" class="modal"><div class="modal-content"><h2>About Beacon</h2><p>High-level forensic mobile recovery terminal utilizing geocoding and C2 broadcasting signals.</p><button class="btn-s" onclick="cm()">Close</button></div></div>
+    <div id="m-tos" class="modal"><div class="modal-content"><h2>Terms</h2><p>You must be the legal owner of the device. Fees are non-refundable forensic charges.</p><button class="btn-s" onclick="cm()">Close</button></div></div>
+    <div id="m-privacy" class="modal"><div class="modal-content"><h2>Privacy</h2><p>Data is only collected and shared for devices flagged as stolen by verified users.</p><button class="btn-s" onclick="cm()">Close</button></div></div>
+
+    <div id="printArea" class="hidden">
+        <h1>OFFICIAL FORENSIC INCIDENT REPORT</h1><hr>
+        <p><strong>CASE ID:</strong> <span id="pId"></span> | <strong>STAMP:</strong> <span id="pDate"></span></p>
+        <p><strong>IMEI:</strong> <span id="pImei"></span> | <strong>MODEL:</strong> <span id="pModel"></span></p>
+        <p><strong>ADDRESS:</strong> <span id="pAddr"></span></p>
+        <p><strong>GPS:</strong> <span id="pCoords"></span></p>
+        <br><br><p style="font-size:10px;">Generated by Beacon Forensic C2 Node. Submit to Law Enforcement.</p>
+    </div>
+
+    <script>
+        const API = "https://script.google.com/macros/s/AKfycbzKY9JNexPa5w1Qd77OWljPxuDAlmjNPGGHqLda39tLTcGka5ux76vrMzCCYfldHqMx/exec", PUB = "YOUR_PAYSTACK_KEY";
+        let user = null, role = null, activeImei = null;
+
+        function notify(m) { const t=document.createElement('div'); t.className='toast'; t.innerText=m; document.getElementById('toast-container').appendChild(t); setTimeout(()=>t.remove(),4000); }
+        async function req(p) { document.getElementById('loader').style.display='flex'; const r=await fetch(API,{method:"POST",body:JSON.stringify(p)}); document.getElementById('loader').style.display='none'; return await r.json(); }
+        function v(id) { document.querySelectorAll('.card').forEach(x=>x.classList.add('hidden')); document.getElementById(id).classList.remove('hidden'); }
+        function m(id) { document.getElementById(id).style.display='block'; }
+        function cm() { document.querySelectorAll('.modal').forEach(x=>x.style.display='none'); }
+        function tog(id) { const x=document.getElementById(id); x.type=x.type==='password'?'text':'password'; }
+
+        async function doLogin() { const d=await req({action:"login",email:document.getElementById('lEmail').value,password:document.getElementById('lPass').value}); if(d.res==="OK") { user=d.email; role=d.role; if(role==="ADMIN") { v('v-admin'); loadAdmin(); } else { v('v-dash'); load(); } } else notify(d.res); }
+        async function doSignup() { const d=await req({action:"signup",email:document.getElementById('sEmail').value,password:document.getElementById('sPass').value,question:document.getElementById('sQ').value,answer:document.getElementById('sA').value}); notify(d.res); if(d.res.includes("Success")) v('v-login'); }
+        async function doRecover() { const r=await fetch(`${API}?action=recover&email=${document.getElementById('fEmail').value}&ans=${document.getElementById('fAns').value}`); const d=await r.json(); document.getElementById('fRes').innerText = d.res==="OK" ? "KEY: "+d.pass : d.res; }
+        
+        async function load() {
+            const r=await fetch(`${API}?action=get_ui_data&email=${user}`); const d=await r.json();
+            document.getElementById('navBal').classList.remove('hidden'); document.getElementById('uBal').innerText=d.balance;
+            const list=document.getElementById('assetList'); list.innerHTML="";
+            
+            d.userProofs.forEach(p => {
+                list.innerHTML += `<div class="asset-box" style="border-color:var(--a)"><span class="tag" style="background:var(--a)">VERIFYING</span><strong>₦${p.amount} Transfer</strong><br><small>Via ${p.bank}</small></div>`;
+            });
+
+            d.history.forEach(h => {
+                list.innerHTML += `<div class="asset-box"><span class="tag">${h.status}</span><strong>${h.model}</strong><br><small>${h.imei}</small>
+                <span style="font-size:0.7rem; color:var(--p); display:block; margin:8px 0; background:#000; padding:5px; border-radius:5px;">${h.addr}</span>
+                <div style="display:flex; gap:5px;">
+                    <button class="btn-p btn-mini" style="width:auto; padding:5px 12px; font-size:0.7rem;" onclick="openC2('${h.imei}')">C2 HUB</button>
+                    <button class="btn-s btn-mini" style="width:auto; padding:5px 12px; font-size:0.7rem;" onclick="revealAddr('${h.imei}')">GEOLOCATE</button>
+                    <button class="btn-s btn-mini" style="width:auto; padding:5px 12px; font-size:0.7rem; color:var(--success)" onclick="genPDF('${h.imei}','${h.coords}','${h.addr}','${h.model}')">REPORT</button>
+                </div></div>`;
+            });
+        }
+
+        async function loadAdmin() {
+            const d = await req({action:"admin_get_all", email:user});
+            document.getElementById('proofContainer').innerHTML = d.proofs.filter(p => p[6]==="PENDING").map(p => `
+                <div class="asset-box" style="font-size:0.7rem;">
+                    <strong>${p[1]}</strong> sent ₦${p[5]}<br>From: ${p[2]} | ${p[3]} | ${p[4]}<br>
+                    <button class="btn-p" style="padding:5px; margin-top:5px;" onclick="approvePay('${p[1]}',${p[5]})">APPROVE</button>
+                    <button class="btn-s" style="padding:5px; margin-top:5px; color:red; border-color:red;" onclick="rejectPay('${p[1]}')">REJECT</button>
+                </div>
+            `).join('');
+            document.getElementById('adminNodeList').innerHTML = "<h3>Network Nodes</h3>" + d.users.map(u => `<div class="asset-box" style="font-size:0.7rem;">${u[0]} (₦${u[4]}) <button onclick="terminate('${u[0]}')" style="color:red; background:none; border:none; float:right;">KILL</button></div>`).join('');
+        }
+
+        async function approvePay(u,a) { if(confirm("Confirm Credit?")) { await req({action:"approve_payment", email:user, targetUser:u, amount:a}); loadAdmin(); } }
+        async function rejectPay(u) { if(confirm("Reject?")) { await req({action:"reject_payment", email:user, targetUser:u}); loadAdmin(); } }
+        async function saveBank() { await req({action:"update_bank", email:user, bank:document.getElementById('admBankName').value, accNum:document.getElementById('admAccNum').value, owner:document.getElementById('admAccOwner').value}); notify("Bank Profile Saved."); }
+        async function updateFee() { await req({action:"update_fees", email:user, feeName:document.getElementById('feeName').value, newValue:document.getElementById('feeVal').value}); notify("Price Updated."); }
+        async function masterCmd(type) { if(confirm(`Global ${type}?`)) { await req({action:"master_broadcast", email:user, cmd:type}); notify("Signal Broadcasted."); } }
+        async function terminate(t) { if(confirm(`Kill ${t}?`)) { await req({action:"terminate_node", email:user, targetEmail:t}); loadAdmin(); } }
+
+        async function openFundModal() { m('m-fund'); const r=await fetch(`${API}?action=get_bank_details`); const d=await r.json(); if(d.bank){ document.getElementById('dispBank').innerText=d.bank; document.getElementById('dispAcc').innerText=d.acc; document.getElementById('dispOwner').innerText=d.owner; } }
+        function triggerPayment() { const h=PaystackPop.setup({key:PUB, email:user, amount:document.getElementById('fAmt').value*100, callback:async(r)=>{await req({action:"verify_pay", email:user, ref:r.reference}); load(); cm();}}); h.openIframe(); }
+        async function submitProof() { const d=await req({action:"submit_proof", email:user, sBank:document.getElementById('sBank').value, sAcc:document.getElementById('sAcc').value, sName:document.getElementById('sName').value, amount:document.getElementById('fAmt').value}); notify(d.res); cm(); load(); }
+        function openC2(imei) { activeImei=imei; m('m-ctrl'); }
+        async function sendCmd(type) { if(confirm("Charge ₦1000 for signal?")) { const d=await req({action:"remote_cmd", email:user, imei:activeImei, cmd:type}); notify(d.res); cm(); load(); } }
+        async function revealAddr(imei) { if(confirm("Charge ₦500 for Geocode?")) { const d=await req({action:"get_address", email:user, imei:imei}); if(d.address) load(); else notify(d.res); } }
+        async function genPDF(imei, coords, addr, model) { if(confirm("Charge ₦2000 for Police Report?")) { const d=await req({action:"generate_report", email:user, imei:imei}); if(d.res==="OK") { document.getElementById('pId').innerText=d.reportId; document.getElementById('pDate').innerText=d.time; document.getElementById('pImei').innerText=imei; document.getElementById('pModel').innerText=model; document.getElementById('pAddr').innerText=addr; document.getElementById('pCoords').innerText=coords; setTimeout(()=>window.print(),500); load(); } else notify(d.res); }}
+        async function trace() { navigator.geolocation.getCurrentPosition(async p => { const d=await req({action:"report_device", email:user, imei:document.getElementById('tImei').value, model:"Trace Search"}); notify(d.res); load(); }); }
+        async function report() { const d=await req({action:"report_device", email:user, imei:document.getElementById('rImei').value, model:document.getElementById('rModel').value}); notify(d.res); cm(); load(); }
+    </script>
+</body>
+</html>
